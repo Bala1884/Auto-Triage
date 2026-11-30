@@ -1,0 +1,491 @@
+<!-- Application Header Navigation -->
+<header class="app-header">
+  <div class="brand">
+    <span class="brand-icon">⚡</span>
+    <div>
+      <h1>Auto-Triage Hub</h1>
+      <div class="brand-subtitle">ITSM Incident & Change Classification • Angular 18 + LangChain4j + Spring Boot 3</div>
+    </div>
+  </div>
+
+  <nav class="nav-tabs">
+    <button class="nav-tab-btn" [class.active]="activeTab === 'incidents'" (click)="switchTab('incidents')">📋 Incidents Queue</button>
+    <button class="nav-tab-btn" [class.active]="activeTab === 'changes'" (click)="switchTab('changes')">🔄 Change Requests</button>
+    <button class="nav-tab-btn" [class.active]="activeTab === 'metrics'" (click)="switchTab('metrics')">📊 Accuracy & Metrics</button>
+    <button class="nav-tab-btn" [class.active]="activeTab === 'sync'" (click)="switchTab('sync')">⚙️ Data Sync & Audits</button>
+  </nav>
+
+  <div class="header-actions">
+    <button class="btn-primary" (click)="triggerSync()" [disabled]="isSyncing">
+      <span *ngIf="!isSyncing">🔄 Sync Now</span>
+      <span *ngIf="isSyncing">⏳ Syncing...</span>
+    </button>
+  </div>
+</header>
+
+<!-- Main Container -->
+<main class="main-container">
+
+  <!-- TAB 1: INCIDENTS QUEUE -->
+  <section *ngIf="activeTab === 'incidents'">
+    <!-- Filter Bar -->
+    <div class="filter-card">
+      <div class="filter-group">
+        <input type="text" [(ngModel)]="searchQuery" (input)="onSearchInput()" class="search-input" placeholder="🔍 Search incidents (number, description)...">
+        
+        <select [(ngModel)]="priorityFilter" (change)="loadIncidents()" class="filter-select">
+          <option value="">All Priorities</option>
+          <option value="P1">P1 - Critical</option>
+          <option value="P2">P2 - High</option>
+          <option value="P3">P3 - Moderate</option>
+          <option value="P4">P4 - Low</option>
+        </select>
+
+        <select [(ngModel)]="stateFilter" (change)="loadIncidents()" class="filter-select">
+          <option value="">All States</option>
+          <option value="New">New</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Resolved">Resolved</option>
+          <option value="Closed">Closed</option>
+        </select>
+
+        <select [(ngModel)]="groupFilter" (change)="loadIncidents()" class="filter-select">
+          <option value="">All Assignment Groups</option>
+          <option value="DBA Support">DBA Support</option>
+          <option value="Network Operations">Network Operations</option>
+          <option value="Core Backend">Core Backend</option>
+          <option value="Frontend Engineering">Frontend Engineering</option>
+          <option value="Hardware Infrastructure">Hardware Infrastructure</option>
+        </select>
+      </div>
+
+      <div class="filter-group">
+        <button class="btn-secondary" (click)="loadIncidents()">↻ Refresh</button>
+      </div>
+    </div>
+
+    <!-- Incidents Table -->
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Number</th>
+            <th>Priority</th>
+            <th>Short Description</th>
+            <th>Category</th>
+            <th>Assigned Group</th>
+            <th>State</th>
+            <th>Triage Suggestion</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="isIncidentsLoading">
+            <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 2rem;">Loading incidents...</td>
+          </tr>
+          <tr *ngIf="!isIncidentsLoading && incidents.length === 0">
+            <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 2rem;">No incidents found matching criteria.</td>
+          </tr>
+          <tr *ngFor="let inc of incidents">
+            <td style="font-weight: 700; color: var(--accent-blue);">{{ inc.number }}</td>
+            <td>
+              <span class="badge" [ngClass]="'badge-' + (inc.priority ? inc.priority.toLowerCase() : 'p3')">
+                {{ inc.priority || 'P3' }}
+              </span>
+            </td>
+            <td style="max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" [title]="inc.shortDescription">
+              {{ inc.shortDescription }}
+            </td>
+            <td>
+              <span style="background: rgba(255,255,255,0.06); padding: 0.2rem 0.5rem; border-radius: 4px;">
+                {{ inc.category || 'N/A' }}
+              </span>
+            </td>
+            <td>{{ inc.assignmentGroup || 'Unassigned' }}</td>
+            <td>
+              <span class="badge" [ngClass]="inc.state === 'New' ? 'badge-new' : (inc.state === 'Resolved' ? 'badge-resolved' : 'badge-inprogress')">
+                {{ inc.state }}
+              </span>
+            </td>
+            <td>
+              <span *ngIf="inc.hasSuggestion" class="badge badge-ai">
+                🤖 AI ({{ inc.highestConfidence ? (inc.highestConfidence * 100 | number:'1.0-0') : 85 }}%)
+              </span>
+              <span *ngIf="!inc.hasSuggestion" style="color: var(--text-muted);">None</span>
+            </td>
+            <td>
+              <button class="btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.8125rem;" (click)="openDetail(inc.id)">
+                Review & Triage
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; color: var(--text-secondary); font-size: 0.875rem;">
+      <span>Page {{ currentPage + 1 }} of {{ totalPages || 1 }} ({{ totalElements }} total incidents)</span>
+      <div style="display: flex; gap: 0.5rem;">
+        <button class="btn-secondary" (click)="changePage(-1)" [disabled]="currentPage <= 0">← Previous</button>
+        <button class="btn-secondary" (click)="changePage(1)" [disabled]="currentPage + 1 >= totalPages">Next →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: CHANGE REQUESTS -->
+  <section *ngIf="activeTab === 'changes'">
+    <div class="filter-card">
+      <div class="filter-group">
+        <input type="text" [(ngModel)]="changeSearchQuery" (input)="loadChanges()" class="search-input" placeholder="🔍 Search change requests...">
+        <select [(ngModel)]="changeTypeFilter" (change)="loadChanges()" class="filter-select">
+          <option value="">All Types</option>
+          <option value="Normal">Normal</option>
+          <option value="Standard">Standard</option>
+          <option value="Emergency">Emergency</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <button class="btn-secondary" (click)="loadChanges()">↻ Refresh</button>
+      </div>
+    </div>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Change #</th>
+            <th>Type</th>
+            <th>Risk</th>
+            <th>Short Description</th>
+            <th>State</th>
+            <th>Planned Start</th>
+            <th>Planned End</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="isChangesLoading">
+            <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">Loading change requests...</td>
+          </tr>
+          <tr *ngIf="!isChangesLoading && changes.length === 0">
+            <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">No change requests found.</td>
+          </tr>
+          <tr *ngFor="let chg of changes">
+            <td style="color: var(--accent-blue); font-weight: 700;">{{ chg.number }}</td>
+            <td><span class="badge" style="background: rgba(99, 102, 241, 0.15); color: #818cf8;">{{ chg.type }}</span></td>
+            <td>
+              <span class="badge" [ngClass]="chg.risk === 'High' ? 'badge-p1' : (chg.risk === 'Moderate' ? 'badge-p2' : 'badge-p3')">
+                {{ chg.risk }}
+              </span>
+            </td>
+            <td>{{ chg.shortDescription }}</td>
+            <td><span class="badge badge-new">{{ chg.state }}</span></td>
+            <td style="color: var(--text-secondary);">{{ chg.startDate ? chg.startDate.substring(0, 16).replace('T', ' ') : 'N/A' }}</td>
+            <td style="color: var(--text-secondary);">{{ chg.endDate ? chg.endDate.substring(0, 16).replace('T', ' ') : 'N/A' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- TAB 3: ACCURACY & METRICS -->
+  <section *ngIf="activeTab === 'metrics'">
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-title">Overall Review Approval Rate</div>
+        <div class="metric-value" style="color: var(--accent-emerald);">
+          {{ metrics ? (metrics.overallApprovalRate * 100 | number:'1.0-1') + '%' : '--%' }}
+        </div>
+        <div class="metric-sub">Based on {{ metrics?.totalReviewed || 0 }} human reviews</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-title">Stage B: AI Agent Accuracy</div>
+        <div class="metric-value" style="color: var(--accent-purple);">
+          {{ metrics ? (metrics.aiApprovalRate * 100 | number:'1.0-1') + '%' : '--%' }}
+        </div>
+        <div class="metric-sub">LangChain4j Tool-Augmented Agent</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-title">Stage A: Rule Engine Baseline</div>
+        <div class="metric-value" style="color: var(--accent-blue);">
+          {{ metrics ? (metrics.ruleApprovalRate * 100 | number:'1.0-1') + '%' : '--%' }}
+        </div>
+        <div class="metric-sub">Deterministic Heuristics</div>
+      </div>
+
+      <div class="metric-card">
+        <div class="metric-title">Decisions Breakdown</div>
+        <div class="metric-value" style="font-size: 1.5rem; margin-top: 0.5rem;">
+          <span style="color: var(--accent-emerald);">{{ metrics?.totalApproved || 0 }} Appr</span> /
+          <span style="color: var(--accent-amber);">{{ metrics?.totalEdited || 0 }} Edit</span> /
+          <span style="color: var(--accent-rose);">{{ metrics?.totalRejected || 0 }} Rej</span>
+        </div>
+        <div class="metric-sub">Continuous Human Feedback Loop</div>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+      <div class="table-container" style="padding: 1.5rem;">
+        <h3 style="margin-bottom: 1rem; font-size: 1.1rem;">Category Approval Breakdown</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Category</th>
+              <th>Reviewed</th>
+              <th>Approved</th>
+              <th>Approval Rate</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let cat of metrics?.categoryBreakdown">
+              <td style="font-weight: 600;">{{ cat.category }}</td>
+              <td>{{ cat.total }}</td>
+              <td style="color: var(--accent-emerald);">{{ cat.approved }}</td>
+              <td>
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                  <div style="flex: 1; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden;">
+                    <div [style.width.%]="cat.approvalRate * 100" style="height: 100%; background: var(--accent-emerald);"></div>
+                  </div>
+                  <span style="font-weight: 700; font-size: 0.75rem;">{{ cat.approvalRate * 100 | number:'1.0-0' }}%</span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="table-container" style="padding: 1.5rem;">
+        <h3 style="margin-bottom: 1rem; font-size: 1.1rem;">Monthly Approval Trend</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Month</th>
+              <th>Total Tickets</th>
+              <th>Approval Rate</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let t of metrics?.monthlyTrend">
+              <td style="color: var(--accent-blue); font-weight: 600;">{{ t.period }}</td>
+              <td>{{ t.total }}</td>
+              <td><strong style="color: var(--accent-emerald);">{{ t.approvalRate * 100 | number:'1.0-0' }}%</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 4: DATA SYNC & AUDITS -->
+  <section *ngIf="activeTab === 'sync'">
+    <div class="filter-card">
+      <div>
+        <h3 style="font-size: 1.1rem;">ServiceNow Table API Synchronization Status</h3>
+        <p style="color: var(--text-secondary); font-size: 0.875rem;">Configured schedule: Every 5 minutes (Cron: 0 */5 * * * *) • Incremental Watermark: sys_updated_on</p>
+      </div>
+      <button class="btn-primary" (click)="triggerSync()" [disabled]="isSyncing">
+        <span *ngIf="!isSyncing">⚡ Trigger Immediate Sync</span>
+        <span *ngIf="isSyncing">⏳ Syncing...</span>
+      </button>
+    </div>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Job Type</th>
+            <th>Status</th>
+            <th>Records Synced</th>
+            <th>Started At</th>
+            <th>Ended At</th>
+            <th>Error Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let aud of audits">
+            <td style="font-weight: 600;">{{ aud.jobType }}</td>
+            <td>
+              <span class="badge" [ngClass]="aud.status === 'SUCCESS' ? 'badge-resolved' : 'badge-p1'">
+                {{ aud.status }}
+              </span>
+            </td>
+            <td style="font-weight: 700;">{{ aud.recordsSynced }}</td>
+            <td style="color: var(--text-secondary); font-size: 0.8125rem;">{{ aud.startedAt ? aud.startedAt.substring(0, 19).replace('T', ' ') : 'N/A' }}</td>
+            <td style="color: var(--text-secondary); font-size: 0.8125rem;">{{ aud.endedAt ? aud.endedAt.substring(0, 19).replace('T', ' ') : 'N/A' }}</td>
+            <td style="color: var(--text-muted); font-size: 0.8125rem;">{{ aud.errorDetails || 'None' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<!-- DETAIL & REVIEW MODAL -->
+<div class="modal-overlay" *ngIf="showDetailModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <div>
+        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+          <h2 style="font-size: 1.5rem;">{{ selectedDetail?.incident?.number }}</h2>
+          <span class="badge" [ngClass]="'badge-' + (selectedDetail?.incident?.priority ? selectedDetail!.incident.priority.toLowerCase() : 'p3')">
+            {{ selectedDetail?.incident?.priority || 'P3' }}
+          </span>
+          <span class="badge badge-new">{{ selectedDetail?.incident?.state || 'New' }}</span>
+        </div>
+        <div style="color: var(--text-secondary); font-size: 1rem; font-weight: 500;">
+          {{ selectedDetail?.incident?.shortDescription }}
+        </div>
+      </div>
+      <button class="modal-close" (click)="closeDetail()">&times;</button>
+    </div>
+
+    <!-- Description -->
+    <div style="background: var(--bg-primary); padding: 1rem; border-radius: var(--radius-md); margin-bottom: 1.5rem; border: 1px solid var(--border-color);">
+      <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; margin-bottom: 0.25rem;">Full Ticket Description</div>
+      <div style="font-size: 0.875rem; color: var(--text-primary); white-space: pre-wrap;">{{ selectedDetail?.incident?.description || 'No extended description provided.' }}</div>
+    </div>
+
+    <!-- Triage Suggestions -->
+    <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
+      <span>🤖 Auto-Triage Suggestions</span>
+    </h3>
+    <div>
+      <div *ngFor="let sug of selectedDetail?.suggestions" class="suggestion-card" [style.borderColor]="sug.source === 'AI' ? 'rgba(168, 85, 247, 0.4)' : 'rgba(56, 189, 248, 0.4)'">
+        <div class="suggestion-header">
+          <span class="badge" [ngClass]="sug.source === 'AI' ? 'badge-ai' : 'badge-rule'">
+            {{ sug.source === 'AI' ? '🤖 Stage B: AI Agent' : '📏 Stage A: Rule Heuristic' }}
+          </span>
+          <span style="font-weight: 700; font-size: 0.875rem;" [style.color]="sug.source === 'AI' ? '#c084fc' : '#7dd3fc'">
+            {{ sug.confidenceScore * 100 | number:'1.0-0' }}% Confidence
+          </span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-bottom: 0.75rem; background: rgba(0,0,0,0.25); padding: 0.75rem; border-radius: 6px;">
+          <div>
+            <span style="font-size: 0.75rem; color: var(--text-muted); display: block;">Suggested Category</span>
+            <strong style="color: var(--text-primary);">{{ sug.suggestedCategory }}</strong>
+          </div>
+          <div>
+            <span style="font-size: 0.75rem; color: var(--text-muted); display: block;">Suggested Priority</span>
+            <strong style="color: var(--text-primary);">{{ sug.suggestedPriority }}</strong>
+          </div>
+          <div>
+            <span style="font-size: 0.75rem; color: var(--text-muted); display: block;">Recommended Team</span>
+            <strong style="color: var(--text-primary);">{{ sug.suggestedAssignmentGroup }}</strong>
+          </div>
+        </div>
+        <div style="font-size: 0.8125rem; color: var(--text-secondary);">
+          <strong style="color: var(--text-primary);">Reasoning:</strong> {{ sug.reasoning }}
+        </div>
+      </div>
+    </div>
+
+    <!-- Top 3 Similar Past Incidents (FR-9) -->
+    <h3 style="font-size: 1.1rem; margin-top: 1.5rem; margin-bottom: 0.75rem;">🔍 Top 3 Similar Historical Incidents</h3>
+    <div class="table-container" style="margin-bottom: 1.5rem;">
+      <table>
+        <thead>
+          <tr>
+            <th>Number</th>
+            <th>Short Description</th>
+            <th>Category</th>
+            <th>Assigned Group</th>
+            <th>Similarity</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let sim of selectedDetail?.similarIncidents">
+            <td style="color: var(--accent-blue); font-weight: 600;">{{ sim.number }}</td>
+            <td style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ sim.shortDescription }}</td>
+            <td>{{ sim.category }}</td>
+            <td>{{ sim.assignmentGroup }}</td>
+            <td>
+              <span class="badge" style="background: rgba(16, 185, 129, 0.15); color: #34d399;">
+                {{ sim.similarityScore * 100 | number:'1.0-0' }}% Match
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Review Action Footer -->
+    <div style="border-top: 1px solid var(--border-color); padding-top: 1.25rem; display: flex; justify-content: space-between; align-items: center;">
+      <span style="font-size: 0.8125rem; color: var(--text-muted);">Reviewer: lead.reviewer&#64;company.com</span>
+      <div style="display: flex; gap: 0.75rem;">
+        <button class="btn-danger" (click)="openReject()">✕ Reject</button>
+        <button class="btn-secondary" (click)="openEdit()">✎ Edit Decision</button>
+        <button class="btn-primary" (click)="approveSuggestion()">✓ Approve Suggestion</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- REJECT REASON MODAL (Enforces FR-10) -->
+<div class="modal-overlay" *ngIf="showRejectModal">
+  <div class="modal-content" style="max-width: 500px;">
+    <div class="modal-header">
+      <h3 style="color: var(--accent-rose);">Reject Triage Suggestion</h3>
+      <button class="modal-close" (click)="closeReject()">&times;</button>
+    </div>
+    <p style="font-size: 0.875rem; color: var(--text-secondary); margin-bottom: 1rem;">
+      A reason is <strong>mandatory</strong> when rejecting an automated triage suggestion. This feedback trains the triage accuracy engine.
+    </p>
+    <textarea [(ngModel)]="rejectionReason" style="width: 100%; height: 100px; background: var(--bg-primary); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: var(--radius-md); padding: 0.75rem; font-size: 0.875rem; margin-bottom: 1rem;" placeholder="Specify why the suggestion was incorrect (e.g. routed to wrong team, network issue not software)..."></textarea>
+    <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+      <button class="btn-secondary" (click)="closeReject()">Cancel</button>
+      <button class="btn-danger" (click)="confirmReject()">Confirm Rejection</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT DECISION MODAL -->
+<div class="modal-overlay" *ngIf="showEditModal">
+  <div class="modal-content" style="max-width: 550px;">
+    <div class="modal-header">
+      <h3>Edit Triage Decision</h3>
+      <button class="modal-close" (click)="closeEdit()">&times;</button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1.5rem;">
+      <div>
+        <label style="display: block; font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 0.25rem;">Category</label>
+        <select [(ngModel)]="editCategory" class="filter-select" style="width: 100%;">
+          <option value="Database">Database</option>
+          <option value="Network">Network</option>
+          <option value="Software">Software</option>
+          <option value="Hardware">Hardware</option>
+        </select>
+      </div>
+      <div>
+        <label style="display: block; font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 0.25rem;">Priority</label>
+        <select [(ngModel)]="editPriority" class="filter-select" style="width: 100%;">
+          <option value="P1">P1 - Critical</option>
+          <option value="P2">P2 - High</option>
+          <option value="P3">P3 - Moderate</option>
+          <option value="P4">P4 - Low</option>
+        </select>
+      </div>
+      <div>
+        <label style="display: block; font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 0.25rem;">Assignment Group</label>
+        <select [(ngModel)]="editGroup" class="filter-select" style="width: 100%;">
+          <option value="DBA Support">DBA Support</option>
+          <option value="Network Operations">Network Operations</option>
+          <option value="Core Backend">Core Backend</option>
+          <option value="Frontend Engineering">Frontend Engineering</option>
+          <option value="Hardware Infrastructure">Hardware Infrastructure</option>
+        </select>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+      <button class="btn-secondary" (click)="closeEdit()">Cancel</button>
+      <button class="btn-primary" (click)="confirmEdit()">Save & Write-Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- Notification Toast -->
+<div class="toast" *ngIf="showToastBox" [style.borderColor]="toastIsError ? 'var(--accent-rose)' : 'var(--accent-emerald)'">
+  <span>{{ toastMessage }}</span>
+</div>
