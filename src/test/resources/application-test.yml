@@ -1,0 +1,37 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:testdb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+servicenow:
+  base-url: http://localhost:8089
+  username: test_admin
+  password: test_password
+  sync:
+    enabled: false
+    page-size: 10
+
+jira:
+  base-url: http://localhost:8090
+  username: test_jira
+  api-token: test_token
+  project-key: ITSM
+  recurring-threshold: 3
+  window-minutes: 60
+
+notification:
+  alert-recipient: test-oncall@company.com
+  from-address: test-triage@company.com
+
+langchain4j:
+  agent:
+    timeout-ms: 2000
+    use-mock-when-unreachable: true
