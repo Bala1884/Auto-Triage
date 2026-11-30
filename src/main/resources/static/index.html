@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Incident & Change Auto-Triage Hub</title>
+    <link rel="stylesheet" href="/css/styles.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220%22%20width=%22100%22%20height=%22100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
+</head>
+<body>
+
+    <!-- Header Navigation -->
+    <header class="app-header">
+        <div class="brand">
+            <span class="brand-icon">⚡</span>
+            <div>
+                <h1>Auto-Triage Hub</h1>
+                <div class="brand-subtitle">ITSM Incident & Change Classification • LangChain4j + Spring Boot 3</div>
+            </div>
+        </div>
+
+        <nav class="nav-tabs">
+            <button class="nav-tab-btn active" onclick="switchTab('incidents-tab')">📋 Incidents Queue</button>
+            <button class="nav-tab-btn" onclick="switchTab('changes-tab')">🔄 Change Requests</button>
+            <button class="nav-tab-btn" onclick="switchTab('metrics-tab')">📊 Accuracy & Metrics</button>
+            <button class="nav-tab-btn" onclick="switchTab('sync-tab')">⚙️ Data Sync & Audits</button>
+        </nav>
+
+        <div class="header-actions">
+            <button class="btn-primary" onclick="triggerManualSync()">
+                <span>🔄 Sync Now</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="main-container">
+
+        <!-- TAB 1: INCIDENTS QUEUE -->
+        <section id="incidents-tab" class="tab-pane active">
+            <!-- Filter Bar -->
+            <div class="filter-card">
+                <div class="filter-group">
+                    <input type="text" id="searchInput" class="search-input" placeholder="🔍 Search incidents (number, description)..." oninput="debounceSearch()">
+                    
+                    <select id="priorityFilter" class="filter-select" onchange="loadIncidents()">
+                        <option value="">All Priorities</option>
+                        <option value="P1">P1 - Critical</option>
+                        <option value="P2">P2 - High</option>
+                        <option value="P3">P3 - Moderate</option>
+                        <option value="P4">P4 - Low</option>
+                    </select>
+
+                    <select id="stateFilter" class="filter-select" onchange="loadIncidents()">
+                        <option value="">All States</option>
+                        <option value="New">New</option>
+                        <option value="In Progress">In Progress</option>
+                        <option value="Resolved">Resolved</option>
+                        <option value="Closed">Closed</option>
+                    </select>
+
+                    <select id="groupFilter" class="filter-select" onchange="loadIncidents()">
+                        <option value="">All Assignment Groups</option>
+                        <option value="DBA Support">DBA Support</option>
+                        <option value="Network Operations">Network Operations</option>
+                        <option value="Core Backend">Core Backend</option>
+                        <option value="Frontend Engineering">Frontend Engineering</option>
+                        <option value="Hardware Infrastructure">Hardware Infrastructure</option>
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <button class="btn-secondary" onclick="loadIncidents()">↻ Refresh</button>
+                </div>
+            </div>
+
+            <!-- Incidents Table -->
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Number</th>
+                            <th>Priority</th>
+                            <th>Short Description</th>
+                            <th>Category</th>
+                            <th>Assigned Group</th>
+                            <th>State</th>
+                            <th>Triage Suggestion</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="incidentsTableBody">
+                        <tr>
+                            <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 2rem;">Loading incidents...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1rem; color: var(--text-secondary); font-size: 0.875rem;">
+                <span id="paginationInfo">Showing page 1</span>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button id="prevPageBtn" class="btn-secondary" onclick="changePage(-1)" disabled>← Previous</button>
+                    <button id="nextPageBtn" class="btn-secondary" onclick="changePage(1)" disabled>Next →</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: CHANGE REQUESTS -->
+        <section id="changes-tab" class="tab-pane">
+            <div class="filter-card">
+                <div class="filter-group">
+                    <input type="text" id="changeSearchInput" class="search-input" placeholder="🔍 Search change requests..." oninput="debounceChangeSearch()">
+                    <select id="changeTypeFilter" class="filter-select" onchange="loadChangeRequests()">
+                        <option value="">All Types</option>
+                        <option value="Normal">Normal</option>
+                        <option value="Standard">Standard</option>
+                        <option value="Emergency">Emergency</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <button class="btn-secondary" onclick="loadChangeRequests()">↻ Refresh</button>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Change #</th>
+                            <th>Type</th>
+                            <th>Risk</th>
+                            <th>Short Description</th>
+                            <th>State</th>
+                            <th>Planned Start</th>
+                            <th>Planned End</th>
+                        </tr>
+                    </thead>
+                    <tbody id="changesTableBody">
+                        <tr>
+                            <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">Loading change requests...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- TAB 3: ACCURACY & METRICS -->
+        <section id="metrics-tab" class="tab-pane">
+            <!-- Metric KPI Cards -->
+            <div class="metrics-grid">
+                <div class="metric-card">
+                    <div class="metric-title">Overall Review Approval Rate</div>
+                    <div class="metric-value" id="kpiApprovalRate" style="color: var(--accent-emerald);">--%</div>
+                    <div class="metric-sub" id="kpiReviewedCount">Based on 0 human reviews</div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-title">Stage B: AI Agent Accuracy</div>
+                    <div class="metric-value" id="kpiAiAccuracy" style="color: var(--accent-purple);">--%</div>
+                    <div class="metric-sub">LangChain4j Tool-Augmented Model</div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-title">Stage A: Rule Engine Baseline</div>
+                    <div class="metric-value" id="kpiRuleAccuracy" style="color: var(--accent-blue);">--%</div>
+                    <div class="metric-sub">Deterministic Heuristics</div>
+                </div>
+
+                <div class="metric-card">
+                    <div class="metric-title">Decisions Breakdown</div>
+                    <div class="metric-value" id="kpiApprovedRatio" style="font-size: 1.5rem; margin-top: 0.5rem;">
+                        <span style="color: var(--accent-emerald);" id="kpiApprovedCount">0 Appr</span> /
+                        <span style="color: var(--accent-amber);" id="kpiEditedCount">0 Edit</span> /
+                        <span style="color: var(--accent-rose);" id="kpiRejectedCount">0 Rej</span>
+                    </div>
+                    <div class="metric-sub">Continuous Human Feedback Loop</div>
+                </div>
+            </div>
+
+            <!-- Category Breakdown Table -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                <div class="table-container" style="padding: 1.5rem;">
+                    <h3 style="margin-bottom: 1rem; font-size: 1.1rem;">Category Approval Breakdown</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Category</th>
+                                <th>Reviewed</th>
+                                <th>Approved</th>
+                                <th>Approval Rate</th>
+                            </tr>
+                        </thead>
+                        <tbody id="categoryMetricsBody">
+                            <tr><td colspan="4" style="text-align: center;">Loading category metrics...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="table-container" style="padding: 1.5rem;">
+                    <h3 style="margin-bottom: 1rem; font-size: 1.1rem;">Monthly Approval Trend</h3>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Month</th>
+                                <th>Total Tickets</th>
+                                <th>Approval Rate</th>
+                            </tr>
+                        </thead>
+                        <tbody id="trendMetricsBody">
+                            <tr><td colspan="3" style="text-align: center;">Loading monthly trends...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: DATA SYNC & AUDITS -->
+        <section id="sync-tab" class="tab-pane">
+            <div class="filter-card">
+                <div>
+                    <h3 style="font-size: 1.1rem;">ServiceNow Table API Synchronization Status</h3>
+                    <p style="color: var(--text-secondary); font-size: 0.875rem;">Configured schedule: Every 5 minutes (Cron: 0 */5 * * * *) • Incremental Watermark: sys_updated_on</p>
+                </div>
+                <button class="btn-primary" onclick="triggerManualSync()">⚡ Trigger Immediate Sync</button>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Job Type</th>
+                            <th>Status</th>
+                            <th>Records Synced</th>
+                            <th>Started At</th>
+                            <th>Ended At</th>
+                            <th>Error Details</th>
+                        </tr>
+                    </thead>
+                    <tbody id="syncAuditsTableBody">
+                        <tr>
+                            <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">Loading sync audits...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- INCIDENT DETAIL & REVIEW MODAL -->
+    <div id="detailModal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                        <h2 id="modalIncidentNumber" style="font-size: 1.5rem;">INC000000</h2>
+                        <span id="modalIncidentPriority" class="badge badge-p1">P1</span>
+                        <span id="modalIncidentState" class="badge badge-new">New</span>
+                    </div>
+                    <div id="modalIncidentTitle" style="color: var(--text-secondary); font-size: 1rem; font-weight: 500;"></div>
+                </div>
+                <button class="modal-close" onclick="closeDetailModal()">&times;</button>
+            </div>
+
+            <!-- Description -->
+            <div style="background: var(--bg-primary); padding: 1rem; border-radius: var(--radius-md); margin-bottom: 1.5rem; border: 1px solid var(--border-color);">
+                <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; margin-bottom: 0.25rem;">Full Ticket Description</div>
+                <div id="modalIncidentDescription" style="font-size: 0.875rem; color: var(--text-primary); white-space: pre-wrap;"></div>
+            </div>
+
+            <!-- Stage A & Stage B Suggestions -->
+            <h3 style="font-size: 1.1rem; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem;">
+                <span>🤖 Auto-Triage Suggestions</span>
+            </h3>
+            <div id="modalSuggestionsContainer">
+                <!-- Dynamically populated -->
+            </div>
+
+            <!-- Top 3 Similar Past Incidents (FR-9) -->
+            <h3 style="font-size: 1.1rem; margin-top: 1.5rem; margin-bottom: 0.75rem;">🔍 Top 3 Similar Historical Incidents</h3>
+            <div id="modalSimilarContainer" class="table-container" style="margin-bottom: 1.5rem;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Number</th>
+                            <th>Short Description</th>
+                            <th>Category</th>
+                            <th>Assigned Group</th>
+                            <th>Similarity</th>
+                        </tr>
+                    </thead>
+                    <tbody id="modalSimilarTableBody">
+                        <!-- Dynamically populated -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Review Action Footer -->
+            <div style="border-top: 1px solid var(--border-color); padding-top: 1.25rem; display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 0.8125rem; color: var(--text-muted);">Reviewer: lead.support@company.com</span>
+                <div style="display: flex; gap: 0.75rem;">
+                    <button class="btn-danger" onclick="openRejectModal()">✕ Reject</button>
+                    <button class="btn-secondary" onclick="openEditModal()">✎ Edit Decision</button>
+                    <button class="btn-primary" onclick="approveCurrentSuggestion()">✓ Approve Suggestion</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- REJECTION REASON MODAL (Enforces FR-10) -->
+    <div id="rejectModal" class="modal-overlay">
+        <div class="modal-content" style="max-width: 500px;">
+            <div class="modal-header">
+                <h3 style="color: var(--accent-rose);">Reject Triage Suggestion</h3>
+                <button class="modal-close" onclick="closeRejectModal()">&times;</button>
+            </div>
+            <p style="font-size: 0.875rem; color: var(--text-secondary); margin-bottom: 1rem;">
+                A reason is <strong>mandatory</strong> when rejecting an automated triage suggestion. This feedback trains the triage accuracy engine.
+            </p>
+            <textarea id="rejectionReasonInput" style="width: 100%; height: 100px; background: var(--bg-primary); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: var(--radius-md); padding: 0.75rem; font-size: 0.875rem; margin-bottom: 1rem;" placeholder="Specify why the suggestion was incorrect (e.g. routed to wrong team, network issue not software)..."></textarea>
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button class="btn-secondary" onclick="closeRejectModal()">Cancel</button>
+                <button class="btn-danger" onclick="confirmRejection()">Confirm Rejection</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- EDIT DECISION MODAL -->
+    <div id="editModal" class="modal-overlay">
+        <div class="modal-content" style="max-width: 550px;">
+            <div class="modal-header">
+                <h3>Edit Triage Decision</h3>
+                <button class="modal-close" onclick="closeEditModal()">&times;</button>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1.5rem;">
+                <div>
+                    <label style="display: block; font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 0.25rem;">Category</label>
+                    <select id="editCategorySelect" class="filter-select" style="width: 100%;">
+                        <option value="Database">Database</option>
+                        <option value="Network">Network</option>
+                        <option value="Software">Software</option>
+                        <option value="Hardware">Hardware</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 0.25rem;">Priority</label>
+                    <select id="editPrioritySelect" class="filter-select" style="width: 100%;">
+                        <option value="P1">P1 - Critical</option>
+                        <option value="P2">P2 - High</option>
+                        <option value="P3">P3 - Moderate</option>
+                        <option value="P4">P4 - Low</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.8125rem; color: var(--text-muted); margin-bottom: 0.25rem;">Assignment Group</label>
+                    <select id="editGroupSelect" class="filter-select" style="width: 100%;">
+                        <option value="DBA Support">DBA Support</option>
+                        <option value="Network Operations">Network Operations</option>
+                        <option value="Core Backend">Core Backend</option>
+                        <option value="Frontend Engineering">Frontend Engineering</option>
+                        <option value="Hardware Infrastructure">Hardware Infrastructure</option>
+                    </select>
+                </div>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 0.75rem;">
+                <button class="btn-secondary" onclick="closeEditModal()">Cancel</button>
+                <button class="btn-primary" onclick="confirmEditDecision()">Save & Write-Back</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="toast">
+        <span id="toastMessage">Success!</span>
+    </div>
+
+    <script src="/js/app.js"></script>
+</body>
+</html>

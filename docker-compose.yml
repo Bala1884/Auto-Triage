@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: autotriage-postgres
+    restart: always
+    environment:
+      POSTGRES_DB: autotriage
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d autotriage"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: autotriage-mailhog
+    restart: always
+    ports:
+      - "1025:1025" # SMTP server
+      - "8025:8025" # Web UI
+    logging:
+      driver: 'none'
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: autotriage-app
+    restart: on-failure
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/autotriage
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_MAIL_HOST: mailhog
+      SPRING_MAIL_PORT: 1025
+      NOTIFICATION_ALERT_RECIPIENT: oncall-support@company.com
+      SERVICENOW_BASE_URL: http://mock-servicenow:8089
+      SERVICENOW_USERNAME: admin
+      SERVICENOW_PASSWORD: password
+
+volumes:
+  postgres_data:
