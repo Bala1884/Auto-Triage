@@ -40,4 +40,4 @@ All `/api/*` calls will be proxied to the Spring Boot backend at `http://localho
 ```bash
 npm run build
 ```
-Compiled production bundles are output to `dist/frontend/browser/` and can be copied to Spring Boot's `src/main/resources/static/` directory to serve both backend and frontend from a single port (`8080`).
+Compiled production bundles are output to `dist/frontend/browser/` and can be copied to Spring Boot's `backend/src/main/resources/static/` directory to serve both backend and frontend from a single port (`8080`).

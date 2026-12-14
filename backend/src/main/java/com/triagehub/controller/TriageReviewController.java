@@ -40,7 +40,10 @@ public class TriageReviewController {
     @Operation(summary = "Submit reviewer decision (Approve, Edit, Reject) with mandatory rejection validation and write-back")
     @PostMapping("/review")
     @Transactional
-    public ResponseEntity<?> submitReview(@Valid @RequestBody ReviewDecisionRequest request) {
+    public ResponseEntity<?> submitReview(
+            @Valid @RequestBody ReviewDecisionRequest request,
+            org.springframework.security.core.Authentication authentication) {
+
         // Enforce FR-10: Reason is mandatory on rejection
         if ("REJECTED".equalsIgnoreCase(request.getStatus())) {
             if (request.getRejectionReason() == null || request.getRejectionReason().trim().isEmpty()) {
@@ -48,6 +51,11 @@ public class TriageReviewController {
                 return ResponseEntity.badRequest().body("Rejection reason is mandatory when status is REJECTED.");
             }
         }
+
+        // Determine authenticated reviewer identity
+        String reviewerIdentity = (authentication != null && authentication.isAuthenticated() && !"anonymousUser".equals(authentication.getPrincipal()))
+                ? authentication.getName() + "@company.com"
+                : (request.getReviewedBy() != null && !request.getReviewedBy().isBlank() ? request.getReviewedBy() : "authenticated.reviewer@company.com");
 
         Incident incident = incidentRepository.findById(request.getIncidentId()).orElse(null);
         if (incident == null) {
@@ -68,7 +76,7 @@ public class TriageReviewController {
                 .finalCategory(request.getFinalCategory())
                 .finalPriority(request.getFinalPriority())
                 .finalAssignmentGroup(request.getFinalAssignmentGroup())
-                .reviewedBy(request.getReviewedBy())
+                .reviewedBy(reviewerIdentity)
                 .reviewedAt(OffsetDateTime.now())
                 .build();
 
@@ -90,7 +98,7 @@ public class TriageReviewController {
         if ("APPROVED".equalsIgnoreCase(request.getStatus()) || "EDITED".equalsIgnoreCase(request.getStatus())) {
             workNote = String.format(
                     "[Auto-Triage Hub] Reviewer %s (%s decision): Category=%s, Priority=%s, Group=%s. %s",
-                    request.getReviewedBy(),
+                    reviewerIdentity,
                     request.getStatus(),
                     request.getFinalCategory(),
                     request.getFinalPriority(),

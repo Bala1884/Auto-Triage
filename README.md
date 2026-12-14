@@ -44,6 +44,20 @@ The **Incident & Change Auto-Triage Hub** is a modular enterprise solution that 
 
 ---
 
+## 📁 Project Structure
+
+```text
+Auto Triage/
+├── frontend/             # Angular 18 SPA Dashboard (UI)
+├── backend/              # Java 21 / Spring Boot 3 REST API, Sync, Triage & AI Agent
+├── docs/                 # Architecture, ER Diagram, Sequence Diagrams & OpenAPI Spec
+├── docker-compose.yml    # Full stack orchestration (PostgreSQL, Mailhog, Backend)
+├── .env.example          # Environment variable template
+└── README.md             # Project overview and setup guide
+```
+
+---
+
 ## 🏗️ Architecture & Documentation
 
 - [Detailed Architecture Document](docs/ARCHITECTURE.md)
@@ -57,14 +71,15 @@ The **Incident & Change Auto-Triage Hub** is a modular enterprise solution that 
 
 ### Prerequisites
 - **Java 21** or later
+- **Node.js 18+** & **npm 10+** (for Angular frontend development)
 - **Docker & Docker Compose** (optional for containerized deployment)
-- **Maven 3.8+** (or use the included `./mvnw` / `mvnw.cmd` wrapper)
+- **Maven 3.8+** (or use the included `backend/mvnw` / `backend/mvnw.cmd` wrapper)
 
 ### Running Locally with Docker Compose
 
 1. Clone or navigate to the project directory:
    ```bash
-   cd "c:\Users\shakt\OneDrive\Desktop\Auto Triage"
+   cd "Auto Triage"
    ```
 
 2. Start the database and SMTP mail catcher:
@@ -72,14 +87,23 @@ The **Incident & Change Auto-Triage Hub** is a modular enterprise solution that 
    docker compose up -d postgres mailhog
    ```
 
-3. Build and launch the Spring Boot application:
+3. Build and launch the Spring Boot backend:
    ```bash
+   cd backend
    ./mvnw clean spring-boot:run
    ```
    *(On Windows Command Prompt or PowerShell: `.\mvnw.cmd clean spring-boot:run`)*
 
-4. Open the Web Dashboard in your browser:
-   - **Reviewer Dashboard:** [http://localhost:8080/](http://localhost:8080/)
+4. *(Optional)* Run the Angular frontend dev server with live reload:
+   ```bash
+   cd frontend
+   npm install
+   npm start
+   ```
+   - **Angular Dev Server:** [http://localhost:4200/](http://localhost:4200/) *(proxies `/api/*` to `http://localhost:8080`)*
+
+5. Open the Web Dashboard in your browser:
+   - **Reviewer Dashboard (Served by Backend):** [http://localhost:8080/](http://localhost:8080/)
    - **Swagger / OpenAPI UI:** [http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)
    - **Mailhog SMTP UI:** [http://localhost:8025/](http://localhost:8025/)
 
@@ -104,10 +128,12 @@ All credentials and tuning thresholds are externalized via environment variables
 
 ## 🧪 Testing
 
-Execute service unit tests and WireMock integration tests:
+Execute backend unit tests and WireMock integration tests:
 ```bash
+cd backend
 ./mvnw clean test
 ```
+*(On Windows: `.\mvnw.cmd clean test`)*
 
 Test coverage targets >70% on service layer logic, verifying:
 - PII regex masking accuracy.

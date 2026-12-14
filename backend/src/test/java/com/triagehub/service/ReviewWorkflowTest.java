@@ -60,7 +60,7 @@ class ReviewWorkflowTest {
                 .reviewedBy("reviewer@company.com")
                 .build();
 
-        ResponseEntity<?> response = reviewController.submitReview(request);
+        ResponseEntity<?> response = reviewController.submitReview(request, null);
 
         assertEquals(400, response.getStatusCode().value());
         assertTrue(response.getBody().toString().contains("mandatory"));
@@ -106,7 +106,7 @@ class ReviewWorkflowTest {
                 .reviewedBy("lead.reviewer@company.com")
                 .build();
 
-        ResponseEntity<?> response = reviewController.submitReview(request);
+        ResponseEntity<?> response = reviewController.submitReview(request, null);
 
         assertEquals(200, response.getStatusCode().value());
         ReviewResultDTO result = (ReviewResultDTO) response.getBody();
