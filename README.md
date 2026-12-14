@@ -64,6 +64,9 @@ Auto Triage/
 - [Entity-Relationship Diagram & Schemas](docs/ER_DIAGRAM.md)
 - [End-to-End Sequence Diagrams](docs/SEQUENCE_DIAGRAM.md)
 - [REST API Specification (OpenAPI 3.0)](docs/API_SPECIFICATION.md)
+- [Configs & Docker Deep-Dive Guide (Word)](docs/01_Configs_and_Docker_Guide.docx)
+- [Complete Codebase & Component Walkthrough (Word)](docs/02_Codebase_and_Architecture_Guide.docx)
+- [Setup & Completion Checklist — What to Fill Out (Word)](docs/03_Setup_and_Completion_Checklist.docx)
 
 ---
 
